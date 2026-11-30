@@ -33,9 +33,9 @@ on:
         required: false
         default: "main"
       fork:
-        description: "The fork the agent pushes its PR branches to"
+        description: "The repository the agent pushes its PR branches to, a fork when it cannot push to the one it opens PRs in"
         required: false
-        default: "mateo-berri/litellm"
+        default: "BerriAI/litellm"
 
 permissions: {}
 
@@ -47,7 +47,7 @@ env:
   LITELLM_LOCAL_MODEL_COST_MAP: "True"
   TARGET_REPOSITORY: ${{ inputs.repository || 'BerriAI/litellm' }}
   TARGET_REF: ${{ inputs.ref || 'main' }}
-  FORK: ${{ inputs.fork || 'mateo-berri/litellm' }}
+  FORK: ${{ inputs.fork || 'BerriAI/litellm' }}
   UV_VERSION: "0.10.9"
   AGENT_DIR: .sdk-watch
 
