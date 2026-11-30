@@ -37,7 +37,7 @@ The agent writes code in the same job as the provider key, so that job starts th
 4. Check one release: `LITELLM_PROXY_URL=http://127.0.0.1:4000 LITELLM_PROXY_KEY=sk-local GITHUB_TOKEN=$(gh auth token) uv run python -m sdk_watch watch --repo ../litellm-throwaway --out /tmp/sdk-watch --sdk anthropic --version 0.105.0`
 5. Record a draft's tests: `uv run asciinema rec -c "uv run python -m sdk_watch demo --repo ../litellm-throwaway --change /tmp/sdk-watch/<branch> --python ../litellm-throwaway/.venv/bin/python --verdict /tmp/sdk-watch/<branch>/verdict.json" /tmp/sdk-watch/<branch>/demo.cast`
 
-Use `--day YYYY-MM-DD` to check one day, and `--history <file>` to skip what an earlier run checked. Pass `--test-user <user>` to `watch` and `demo` to run the agent's tests and lint as a user you can sudo to without a password, as CI does. To replay an old release, check out a commit from before LiteLLM supported it in a separate worktree and pass `--skip-dedupe`
+Use `--day YYYY-MM-DD` to check one day, and `--history <file>` to skip what an earlier run checked. Pass `--test-user <user>` to `watch` and `demo` to run the agent's tests and lint as a user you can sudo to without a password, as CI does. To replay an old release, check out a commit from before LiteLLM supported it in a separate worktree and pass `--skip-dedupe`. In CI, a manual run with `ref` set to such a commit and `skip_dedupe` checked does the same
 
 ## Limits
 

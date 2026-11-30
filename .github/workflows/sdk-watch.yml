@@ -24,6 +24,11 @@ on:
         description: "Most changes the agent implements in this run"
         required: false
         default: "2"
+      skip_dedupe:
+        description: "Replay the release even when a branch or PR already covers its changes"
+        required: false
+        type: boolean
+        default: false
       repository:
         description: "The LiteLLM repository the agent checks out, searches for duplicate PRs and opens PRs in"
         required: false
@@ -196,7 +201,7 @@ jobs:
           exit 1
 
       - name: Add the user the agent's code runs as
-        run: ${AGENT_DIR}/add_test_user.sh sdkwatch-tests
+        run: bash "${AGENT_DIR}/add_test_user.sh" sdkwatch-tests
 
       - name: Lock the runner user out of the proxy's environment
         run: |
@@ -227,6 +232,7 @@ jobs:
           INPUT_SDK: ${{ inputs.sdk }}
           INPUT_VERSION: ${{ inputs.version }}
           INPUT_MAX_IMPLEMENTATIONS: ${{ inputs.max_implementations || '2' }}
+          INPUT_SKIP_DEDUPE: ${{ inputs.skip_dedupe }}
           EVENT_NAME: ${{ github.event_name }}
         run: |
           args=(--repo "${GITHUB_WORKSPACE}" --repository "${TARGET_REPOSITORY}" --fork "${FORK}"
@@ -239,6 +245,9 @@ jobs:
           fi
           if [ -n "${INPUT_SDK}" ]; then
             args+=(--sdk "${INPUT_SDK}" --version "${INPUT_VERSION}")
+          fi
+          if [ "${INPUT_SKIP_DEDUPE}" = true ]; then
+            args+=(--skip-dedupe)
           fi
           uv run --no-sync python -m sdk_watch watch --test-user sdkwatch-tests "${args[@]}"
           cat "${RUNNER_TEMP}/sdk-watch/summary.md" >> "${GITHUB_STEP_SUMMARY}"
@@ -336,7 +345,7 @@ jobs:
           path: ${{ runner.temp }}/sdk-watch
 
       - name: Add the user the agent's code runs as
-        run: ${AGENT_DIR}/add_test_user.sh sdkwatch-tests
+        run: bash "${AGENT_DIR}/add_test_user.sh" sdkwatch-tests
 
       - name: Record each change's tests failing on main and passing with the fix
         working-directory: ${{ env.AGENT_DIR }}
