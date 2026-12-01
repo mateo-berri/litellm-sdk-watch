@@ -1,8 +1,11 @@
+import re
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 from conftest import git
-from sdk_watch.lint import Command, lint_failures
+from sdk_watch.lint import Command, lint_failures, type_check_commands
 
 
 def status_of_the_linted_tree(tree: Path, venv: Path, changed: tuple[str, ...]) -> tuple[Command, ...]:
@@ -45,6 +48,20 @@ def test_a_later_lint_sees_only_what_the_change_holds_now(
     assert linted_lines(repo) == {"changed litellm/shout.py", "M  litellm/shout.py"}
 
 
+def test_a_lint_of_another_checkout_replaces_the_clone_an_earlier_checkout_left(
+    repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    linted_lines(repo)
+    other = tmp_path / "other"
+    subprocess.run(("git", "clone", "--quiet", "--no-local", str(repo), str(other)), check=True, capture_output=True)
+    (other / "litellm" / "shout.py").write_text("def shout(text):\n    return text + '!'\n")
+    git(other, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "--quiet", "-am", "newer base")
+    (other / "litellm" / "whisper.py").write_text("def whisper(text):\n    return text.lower()\n")
+
+    assert linted_lines(other) == {"changed litellm/whisper.py", "A  litellm/whisper.py"}
+
+
 def run_ruff(tree: Path, venv: Path, changed: tuple[str, ...]) -> tuple[Command, ...]:
     return ((tree, ("sh", "-c", "ruff; exit 1")),)
 
@@ -61,3 +78,40 @@ def test_lint_commands_find_the_checkouts_own_tools_first(
     (failure,) = lint_failures(repo, None, run_ruff)
 
     assert failure.output.splitlines()[1:] == ["the venv ruff"]
+
+
+def with_a_strict_type_check(repo: Path) -> None:
+    (repo / "pyproject.toml").write_text('[tool.pyright]\ninclude = ["litellm"]\ntypeCheckingMode = "strict"\n')
+    git(repo, "add", "pyproject.toml")
+    git(repo, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "--quiet", "-m", "type check")
+    (repo / ".git" / "info" / "exclude").write_text(".venv/\n")
+    (repo / ".venv" / "bin").mkdir(parents=True)
+    (repo / ".venv" / "bin" / "python").symlink_to(sys.executable)
+    (repo / ".venv" / "bin" / "basedpyright").symlink_to(Path(sys.executable).parent / "basedpyright")
+
+
+def test_the_type_check_reports_only_the_type_errors_the_change_adds(
+    repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    with_a_strict_type_check(repo)
+    (repo / "litellm" / "shout.py").write_text(
+        "def shout(text):\n    return text\n\n\ndef count(text: str) -> int:\n    return text\n"
+    )
+
+    (failure,) = lint_failures(repo, None, type_check_commands)
+
+    assert re.findall(r"\((report\w+)\)", failure.output) == ["reportReturnType"]
+
+
+def test_a_change_that_adds_no_type_error_passes_the_type_check_whatever_errors_its_files_had(
+    repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    with_a_strict_type_check(repo)
+    (repo / "litellm" / "shout.py").write_text(
+        "def shout(text):\n    return text\n\n\ndef count(text: str) -> int:\n    return len(text)\n"
+    )
+    (repo / "litellm" / "whisper.py").write_text("def whisper(text: str) -> str:\n    return text.lower()\n")
+
+    assert lint_failures(repo, None, type_check_commands) == ()

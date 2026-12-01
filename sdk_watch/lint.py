@@ -17,13 +17,25 @@ LINT_OUTPUT_CHARS: Final = 4000
 UNFORMATTED_DIRS: Final = re.compile(
     r"^litellm/(enterprise|ui|vscode-extension|rust|proxy-extras|packaging|cli|scripts|runtime)/"
 )
-GATES: Final = ("ruff_strict_gate.py", "type_discipline_gate.py", "test_quality_gate.py", "type_check_gate.py")
+GATES: Final = ("ruff_strict_gate.py", "type_discipline_gate.py", "test_quality_gate.py")
 CHECKOUT_SCRIPT: Final = """set -e
+[ "$(git -C "$1" config remote.origin.url 2> /dev/null)" = "$2" ] || rm -rf "$1"
 [ -d "$1/.git" ] || git -c safe.directory='*' clone --quiet --shared --no-checkout \\
     --upload-pack="git -c safe.directory='*' upload-pack" "$2" "$1"
 cd "$1"
 git checkout --quiet --detach --force "$3"
 [ ! -s "$4" ] || git apply --index "$4"
+"""
+TYPE_CHECK_SCRIPT: Final = """set -e
+basedpyright=$1 python=$2
+shift 2
+work=$(mktemp -d)
+trap 'git worktree remove --force "$work/base" 2> /dev/null; rm -rf "$work"' EXIT
+git worktree add --quiet --detach "$work/base" HEAD
+at_base=$(git -C "$work/base" ls-files -- "$@")
+[ -z "$at_base" ] || (cd "$work/base" && "$basedpyright" --project pyproject.toml --pythonpath "$python" \\
+    --writebaseline --baselinefile "$work/baseline.json" $at_base > /dev/null) || [ $? -eq 1 ]
+"$basedpyright" --project pyproject.toml --pythonpath "$python" --baselinefile "$work/baseline.json" "$@"
 """
 
 Command = tuple[Path, tuple[str, ...]]
@@ -53,7 +65,14 @@ def lint_commands(tree: Path, venv: Path, changed: tuple[str, ...]) -> tuple[Com
         (tree, (ruff, "check", "--config", ".github/linters/ruff-tests.toml", "tests")),
         (tree, (python, "litellm/scripts/check_mcp_operation_boundary.py")),
         *gates,
+        *type_check_commands(tree, venv, changed),
     )
+
+
+def type_check_commands(tree: Path, venv: Path, changed: tuple[str, ...]) -> tuple[Command, ...]:
+    basedpyright: Final = str(venv / "bin" / "basedpyright")
+    python: Final = str(venv / "bin" / "python")
+    return ((tree, ("sh", "-c", TYPE_CHECK_SCRIPT, "sh", basedpyright, python, *changed)),) if changed else ()
 
 
 def lint_failures(repo: Path, user: str | None, commands: Commands = lint_commands) -> tuple[LintFailure, ...]:
@@ -67,7 +86,7 @@ def lint_failures(repo: Path, user: str | None, commands: Commands = lint_comman
         patch.flush()
         os.chmod(patch.name, 0o644)
         base: Final = _git(repo, "rev-parse", "HEAD").strip()
-        checkout: Final = ("sh", "-c", CHECKOUT_SCRIPT, "sh", str(tree), str(repo), base, patch.name)
+        checkout: Final = ("sh", "-c", CHECKOUT_SCRIPT, "sh", str(tree), str(repo.resolve()), base, patch.name)
         prepared: Final = run_captured(checkout, Path("/"), user, LINT_TIMEOUT_SECONDS)
     if not _passed(prepared):
         return (_failure(f"check out the change into {tree}", prepared),)

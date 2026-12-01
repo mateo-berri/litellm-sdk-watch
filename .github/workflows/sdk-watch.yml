@@ -227,6 +227,7 @@ jobs:
         working-directory: ${{ env.AGENT_DIR }}
         env:
           LITELLM_PROXY_URL: http://127.0.0.1:4000
+          PYTHONUNBUFFERED: "1"
           GITHUB_TOKEN: ${{ github.token }}
           INPUT_DAY: ${{ inputs.day }}
           INPUT_SDK: ${{ inputs.sdk }}

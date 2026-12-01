@@ -15,7 +15,7 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["pytest==9.0.3", "pytest-socket==0.7.0"]
+dev = ["basedpyright==1.39.7", "pytest==9.0.3", "pytest-socket==0.7.0"]
 demo = ["asciinema==2.4.0"]
 
 [tool.uv]
