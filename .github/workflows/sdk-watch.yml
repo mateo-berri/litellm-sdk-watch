@@ -38,9 +38,9 @@ on:
         required: false
         default: "main"
       fork:
-        description: "The repository the agent pushes its PR branches to, a fork when it cannot push to the one it opens PRs in"
+        description: "The repository the agent pushes its PR branches to. PRs open from it into the repository above"
         required: false
-        default: "BerriAI/litellm"
+        default: "mateo-berri/litellm"
 
 permissions: {}
 
@@ -52,7 +52,7 @@ env:
   LITELLM_LOCAL_MODEL_COST_MAP: "True"
   TARGET_REPOSITORY: ${{ inputs.repository || 'BerriAI/litellm' }}
   TARGET_REF: ${{ inputs.ref || 'main' }}
-  FORK: ${{ inputs.fork || 'BerriAI/litellm' }}
+  FORK: ${{ inputs.fork || 'mateo-berri/litellm' }}
   UV_VERSION: "0.10.9"
   AGENT_DIR: .sdk-watch
 
@@ -389,12 +389,17 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Check that the agent has a token to open PRs with
+      - name: Check that the agent has the tokens to push and open PRs with
         env:
           SDK_WATCH_GITHUB_TOKEN: ${{ secrets.SDK_WATCH_GITHUB_TOKEN }}
+          SDK_WATCH_PUSH_TOKEN: ${{ secrets.SDK_WATCH_PUSH_TOKEN }}
         run: |
           if [ -z "${SDK_WATCH_GITHUB_TOKEN}" ]; then
-            echo "::error::The SDK_WATCH_GITHUB_TOKEN repository secret is not set, so the agent cannot push to ${FORK} or open PRs in ${TARGET_REPOSITORY}"
+            echo "::error::The SDK_WATCH_GITHUB_TOKEN repository secret is not set, so the agent cannot open PRs in ${TARGET_REPOSITORY}"
+            exit 1
+          fi
+          if [ "${FORK}" != "${TARGET_REPOSITORY}" ] && [ -z "${SDK_WATCH_PUSH_TOKEN}" ]; then
+            echo "::error::The SDK_WATCH_PUSH_TOKEN repository secret is not set, so the agent cannot push to ${FORK}"
             exit 1
           fi
 
@@ -443,6 +448,7 @@ jobs:
         shell: bash
         env:
           GITHUB_TOKEN: ${{ secrets.SDK_WATCH_GITHUB_TOKEN }}
+          GITHUB_PUSH_TOKEN: ${{ secrets.SDK_WATCH_PUSH_TOKEN }}
           SDK_WATCH_SLACK_WEBHOOK_URL: ${{ secrets.SDK_WATCH_SLACK_WEBHOOK_URL }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           BASE_SHA: ${{ needs.bridge.outputs.sha }}

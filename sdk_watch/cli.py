@@ -175,7 +175,7 @@ def ship_command(args: argparse.Namespace) -> int:
             verdict=verdict,
             gif=args.gif,
             github=RestGitHub(client=api, repo=args.repository, fork=fork),
-            token=token,
+            token=os.environ.get("GITHUB_PUSH_TOKEN") or token,
             run_url=os.environ.get("RUN_URL", ""),
         )
     match result:

@@ -2,7 +2,7 @@
 
 An agent that reads new releases of the OpenAI, Anthropic and Google GenAI Python SDKs, decides which ones need a LiteLLM change, makes the change with a test, and opens a PR in BerriAI/litellm with a video of the test failing on main and passing with the fix. It runs every day from this repo's `.github/workflows/sdk-watch.yml`, never from LiteLLM's own CI, and calls its models through a LiteLLM proxy
 
-Each run checks out LiteLLM's `main`, puts this repo next to it in `.sdk-watch/`, and works on that checkout. It pushes its PR branches to BerriAI/litellm and opens the PRs there. A manual run can point at another repository, branch and fork with the `repository`, `ref` and `fork` inputs, which is how the QA runs pushed to the `mateo-berri/litellm` fork
+Each run checks out LiteLLM's `main`, puts this repo next to it in `.sdk-watch/`, and works on that checkout. It pushes its PR branches to the `mateo-berri/litellm` fork and opens the PRs from there into BerriAI/litellm. A manual run can point at another repository, branch and fork with the `repository`, `ref` and `fork` inputs
 
 ## How it works
 
@@ -26,7 +26,8 @@ The agent writes code in the same job as the provider key, so that job starts th
 | Secret | Used by | Without it |
 | --- | --- | --- |
 | `SDK_WATCH_ANTHROPIC_API_KEY` | `watch` | The run fails |
-| `SDK_WATCH_GITHUB_TOKEN` | `open-pr` | No PR is opened. Use a fine-grained token whose resource owner is BerriAI, with access to BerriAI/litellm only and read and write on Contents and Pull requests |
+| `SDK_WATCH_GITHUB_TOKEN` | `open-pr` | No PR is opened. Use a fine-grained token whose resource owner is BerriAI, with access to BerriAI/litellm only and read and write on Pull requests only, so it cannot push code there |
+| `SDK_WATCH_PUSH_TOKEN` | `open-pr` | No PR is opened when `fork` differs from `repository`. Use a fine-grained token whose resource owner is the fork's owner, with access to the fork only and write on Contents and Workflows. Workflows is there because a branch cut from a newer LiteLLM main carries workflow changes the fork has not seen yet |
 | `SDK_WATCH_SLACK_WEBHOOK_URL` | `open-pr` | No Slack ping |
 
 ## Run it locally
@@ -41,11 +42,11 @@ Use `--day YYYY-MM-DD` to check one day, and `--history <file>` to skip what an 
 
 ## Limits
 
-The PRs open as the owner of `SDK_WATCH_GITHUB_TOKEN`, and a fine-grained token expires, so the secret needs a new token before its expiry date. The GIF is committed in the PR branch and deleted in the next commit, so the PR body can show it while the merged tree never holds it. A new model whose price the agent cannot find in the SDK diff or the repo comes back as `not_needed`
+The PRs open as the owner of `SDK_WATCH_GITHUB_TOKEN`, and fine-grained tokens expire, so both token secrets need new tokens before their expiry dates. The GIF is committed in the PR branch and deleted in the next commit, so the PR body can show it while the merged tree never holds it. A new model whose price the agent cannot find in the SDK diff or the repo comes back as `not_needed`
 
 ## Friction found while building it
 
-The agent first lived in LiteLLM's own CI. The team asked to keep agents out of LiteLLM CI, so it moved to this repo. From here the workflow's `GITHUB_TOKEN` can neither push to LiteLLM nor open a PR there, so it needs its own token. A fine-grained token covers one owner, so it cannot push to a personal fork and open the PR in BerriAI/litellm at once, which is why runs push straight to BerriAI/litellm by default. The QA runs used a fork instead, and a shallow checkout of LiteLLM pushed to it in seconds, since GitHub forks share objects with the repo they came from
+The agent first lived in LiteLLM's own CI. The team asked to keep agents out of LiteLLM CI, so it moved to this repo. From here the workflow's `GITHUB_TOKEN` can neither push to LiteLLM nor open a PR there, so it needs its own tokens. A fine-grained token covers one owner, so one token pushes to the fork and a second, BerriAI-owned token that can only open PRs opens them in BerriAI/litellm. The bot's branches stay out of BerriAI/litellm, so PR checks on them run the way they do for any fork PR, without the repo's secrets. A shallow checkout of LiteLLM pushes to the fork in seconds, since GitHub forks share objects with the repo they came from
 
 The repo variable `LITELLM_API_BASE` still points at gateway.litellm-sandbox.ai, which no longer resolves, so `issue_classifier.yml` and `duplicate_issue_check.yml` fail before calling a model. The gateway that replaced it is on a private network a GitHub runner cannot reach, so this workflow starts its own proxy from the LiteLLM image instead
 
