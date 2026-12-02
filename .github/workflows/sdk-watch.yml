@@ -453,6 +453,7 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           BASE_SHA: ${{ needs.bridge.outputs.sha }}
         run: |
+          failed=0
           for change in "${RUNNER_TEMP}"/sdk-watch/*/; do
             name="$(basename "${change}")"
             video="${RUNNER_TEMP}/sdk-watch-videos/${name}"
@@ -463,6 +464,8 @@ jobs:
             if ! uv run --no-sync python -m sdk_watch ship --repo "${GITHUB_WORKSPACE}" --repository "${TARGET_REPOSITORY}" \
               --fork "${FORK}" --change "${change}" --verdict "${video}/verdict.json" --gif "${video}/demo.gif" \
               --base "${TARGET_REF}" --base-sha "${BASE_SHA}" | tee -a "${GITHUB_STEP_SUMMARY}"; then
-              echo "::warning::Opening a PR for ${name} failed"
+              echo "::error::Opening a PR for ${name} failed"
+              failed=1
             fi
           done
+          exit "${failed}"
