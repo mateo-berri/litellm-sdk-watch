@@ -163,7 +163,7 @@ jobs:
             --extra extra_proxy --extra proxy-runtime --extra utils \
             --no-install-project --no-install-package litellm-proxy
           uv pip install --no-deps --python .venv/bin/python rust-bridge-dist/*.whl
-          cp rust-bridge-dist/litellm/rust_bridge/_native.abi3.so litellm/rust_bridge/_native.abi3.so
+          cp rust-bridge-dist/litellm/rust_bridge/*.abi3.so litellm/rust_bridge/
           rm -rf rust-bridge-dist
 
       - name: Generate the Prisma client
@@ -320,7 +320,7 @@ jobs:
             --extra extra_proxy --extra proxy-runtime --extra utils \
             --no-install-project --no-install-package litellm-proxy
           uv pip install --no-deps --python .venv/bin/python rust-bridge-dist/*.whl
-          cp rust-bridge-dist/litellm/rust_bridge/_native.abi3.so litellm/rust_bridge/_native.abi3.so
+          cp rust-bridge-dist/litellm/rust_bridge/*.abi3.so litellm/rust_bridge/
           rm -rf rust-bridge-dist
 
       - name: Generate the Prisma client
